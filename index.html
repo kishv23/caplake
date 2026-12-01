@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CapLake — Capacitor Test-Data Lakehouse &amp; SPC Quality Intelligence</title>
+<meta name="description" content="A client-side data-engineering platform for MKP film-capacitor tester data: medallion ELT, data-quality gates, X-bar/R control charts, Cpk, yield genealogy and anomaly detection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div class="brand">
+      <div class="logo">C</div>
+      <div><h1>CapLake</h1><p>Capacitor Test-Data Lakehouse &amp; SPC Quality Intelligence</p></div>
+    </div>
+    <span class="pill">MKP Film · HV DC-Link</span>
+    <div class="spacer"></div>
+    <span class="pill" id="recCount">— records</span>
+    <div class="live"><span class="dot"></span><span id="clock">ingesting</span></div>
+  </div>
+  <nav>
+    <button class="tab active" data-s="pipe">◆ Pipeline</button>
+    <button class="tab" data-s="dq">✓ Data Quality</button>
+    <button class="tab" data-s="spc">◷ SPC &amp; Cpk</button>
+    <button class="tab" data-s="yield">⚙ Yield &amp; Genealogy</button>
+    <button class="tab" data-s="anom">⚠ Anomalies</button>
+    <button class="tab" data-s="cat">▤ Catalog &amp; Lineage</button>
+  </nav>
+</header>
+<div class="wrap">
+
+  <!-- PIPELINE -->
+  <section id="pipe" class="active">
+    <div class="banner">
+      Automated ELT over Inomech tester exports (<code class="inline">TESTERxx_YYYY_WW.csv</code>, semicolon-delimited, EU decimals, SQL&nbsp;Server <code class="inline">machine153</code> dumps).
+      Raw &rarr; <b style="color:var(--bronze)">Bronze</b> &rarr; <b style="color:var(--silver)">Silver</b> &rarr; <b style="color:var(--gold)">Gold</b> medallion, with a quality gate before serving. This page runs one reproducible 7-day window entirely in your browser.
+    </div>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Records ingested (7d)</div><div class="val" id="k_ing">—</div><div class="delta up" id="k_ing_d"></div></div>
+      <div class="kpi"><div class="bar" style="background:var(--ok)"></div><div class="label">First-Pass Yield</div><div class="val" id="k_fpy">—</div><div class="delta" id="k_fpy_d"></div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">DQ gate pass rate</div><div class="val" id="k_dq">—</div><div class="delta flat">36 expectations</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--bad)"></div><div class="label">Open quality alerts</div><div class="val" id="k_al">—</div><div class="delta down" id="k_al_d"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Medallion pipeline — live run</h3>
+      <p class="hint">Rows out and the transform applied at each stage. Orchestrated on an <code class="inline">@hourly</code> schedule; backfill-safe &amp; idempotent (MERGE on <code class="inline">serial_number</code>).</p>
+      <div class="flow" id="flow"></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Ingestion throughput</h3><p class="hint">Rows/hour landed in Bronze over the window</p>
+        <div id="chTput"></div>
+      </div>
+      <div class="card">
+        <h3>Schema drift &amp; parse rejects</h3><p class="hint">Quarantined rows that failed the Bronze contract</p>
+        <div class="scroll"><table id="tReject"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA QUALITY -->
+  <section id="dq">
+    <h2 class="sec">Data-quality expectation suite</h2>
+    <p class="sub">A Great-Expectations-style gate runs after Silver. A failed critical expectation blocks promotion to Gold and raises an alert. Checks are grounded in the real tester contract (34 columns, EU decimal comma, boolean OK flags, HV spec limits).</p>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--ok)"></div><div class="label">Expectations passed</div><div class="val" id="dq_pass">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--bad)"></div><div class="label">Failed (critical)</div><div class="val" id="dq_fail">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">Rows quarantined</div><div class="val" id="dq_q">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Completeness</div><div class="val" id="dq_comp">—</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h3>Column completeness &amp; validity</h3><p class="hint">% of rows satisfying the column contract</p><div id="dqCols"></div></div>
+      <div class="card"><h3>Expectation results</h3><p class="hint">Suite <code class="inline">inomech_silver.json</code></p><div class="scroll"><table id="dqTable"></table></div></div>
+    </div>
+  </section>
+
+  <!-- SPC -->
+  <section id="spc">
+    <h2 class="sec">Statistical Process Control</h2>
+    <p class="sub">X̄–R control charts and process capability for the two characteristics that drive scrap on HV film capacitors: capacitance <b>C2</b> (µF) and dissipation factor <b>tan δ (tgD2)</b>. Western-Electric run rules flag assignable causes before they become scrap.</p>
+    <div class="ctrl">
+      <label class="tiny">CHARACTERISTIC</label>
+      <select id="spcChar"><option value="C2">C2 — Capacitance (µF)</option><option value="tgD2">tgD2 — Dissipation factor</option></select>
+      <label class="tiny">MACHINE</label>
+      <select id="spcMc"><option value="ALL">All winding machines</option></select>
+      <button class="btn" id="spcRecalc">↻ Recompute limits</button>
+    </div>
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi"><div class="bar" id="cpk_bar" style="background:var(--ok)"></div><div class="label">Cpk</div><div class="val" id="m_cpk">—</div><div class="delta" id="m_cpk_t"></div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Cp</div><div class="val" id="m_cp">—</div><div class="delta flat">potential</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--accent)"></div><div class="label">Mean / Target</div><div class="val mono" id="m_mean">—</div><div class="delta flat" id="m_tgt"></div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">Out-of-control pts</div><div class="val" id="m_ooc">—</div><div class="delta down">WE rules 1–4</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px"><h3 id="xbarTitle">X̄ chart — subgroup means</h3><p class="hint">n=5 subgroups · control limits from R̄ · red = rule violation</p><div id="chXbar"></div>
+      <div class="legend"><span><i class="ln" style="background:var(--accent)"></i>X̄</span><span><i class="ln" style="background:var(--muted)"></i>CL</span><span><i class="ln" style="background:var(--warn)"></i>UCL/LCL (3σ)</span><span><i class="ln" style="background:var(--bad)"></i>USL/LSL (spec)</span></div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h3>R chart — subgroup range</h3><p class="hint">within-subgroup variation</p><div id="chR"></div></div>
+      <div class="card"><h3>Distribution vs spec</h3><p class="hint">histogram with LSL / USL</p><div id="chHist"></div></div>
+    </div>
+  </section>
+
+  <!-- YIELD -->
+  <section id="yield">
+    <h2 class="sec">Yield analytics &amp; process genealogy</h2>
+    <p class="sub">Every serial carries its machine genealogy — winding → grinding → metalizing → tempering. We attribute scrap back to the responsible station and rank failure modes from the boolean OK flags (<code class="inline">Self_healing_OK, C1_OK, tgD1_OK, I_HVDC_OK, U_HVDC_OK, C2_OK, tgD_OK, Coil_OK</code>).</p>
+    <div class="grid g2" style="margin-bottom:16px">
+      <div class="card"><h3>First-pass yield by machine</h3><p class="hint">winding machine</p><div id="chYieldMc"></div></div>
+      <div class="card"><h3>Failure-mode Pareto</h3><p class="hint">80/20 — where to attack scrap first</p><div id="chPareto"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h3>Yield trend by process station</h3><p class="hint">daily FPY contribution per station — spot the drifting station</p><div id="chStation"></div>
+      <div class="legend" id="stationLegend"></div>
+    </div>
+    <div class="card"><h3>Worst-performing lots (Ra_Nr)</h3><p class="hint">production orders ranked by scrap $ exposure</p><div class="scroll"><table id="tLots"></table></div></div>
+  </section>
+
+  <!-- ANOMALIES -->
+  <section id="anom">
+    <h2 class="sec">Anomaly detection &amp; alerting</h2>
+    <p class="sub">Detectors run on the Gold layer: EWMA drift on C2/tgD2, Western-Electric run-rules, and a multivariate score on (C2, tgD2, leakage, HVDC). Alerts route to the responsible station owner.</p>
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--bad)"></div><div class="label">Critical</div><div class="val" id="an_c">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">Warning</div><div class="val" id="an_w">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Mean time to detect</div><div class="val" id="an_mttd">—</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h3>EWMA drift monitor — tgD2</h3><p class="hint">exponentially-weighted mean vs control band; breach = assignable cause</p><div id="chEwma"></div></div>
+    <div class="card"><h3>Alert feed</h3><p class="hint">most recent first · auto-routed</p><div id="alertFeed"></div></div>
+  </section>
+
+  <!-- CATALOG -->
+  <section id="cat">
+    <h2 class="sec">Data catalog &amp; lineage</h2>
+    <p class="sub">Governed assets with owners, freshness SLAs and column-level lineage. This is what turns a pile of CSVs into a queryable, trustworthy product.</p>
+    <div class="card" style="margin-bottom:16px"><h3>Column-level lineage</h3><p class="hint">source → bronze → silver → gold → serving</p>
+      <div class="lineage" id="lineage"></div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h3>Registered tables</h3><div class="scroll"><table id="catTable"></table></div></div>
+      <div class="card"><h3>Semantic layer — certified metrics</h3><p class="hint">one definition of “yield”, reused everywhere</p><div class="scroll"><table id="metricTable"></table></div></div>
+    </div>
+  </section>
+
+  <p class="foot" id="footer"></p>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
