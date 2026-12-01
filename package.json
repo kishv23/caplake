@@ -1,0 +1,24 @@
+{
+  "name": "caplake",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor Test-Data Lakehouse & SPC Quality Intelligence — a client-side analytics platform for MKP film-capacitor tester data (medallion ELT, data-quality gates, X-bar/R control charts, Cpk, yield genealogy, anomaly detection).",
+  "type": "module",
+  "scripts": {
+    "dev": "npx serve -l 3000 .",
+    "start": "npx serve .",
+    "test": "node --test"
+  },
+  "keywords": [
+    "data-engineering",
+    "lakehouse",
+    "medallion",
+    "spc",
+    "cpk",
+    "manufacturing-analytics",
+    "capacitor",
+    "quality-intelligence"
+  ],
+  "author": "Kishorekumar",
+  "license": "MIT"
+}
